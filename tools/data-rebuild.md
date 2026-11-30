@@ -225,7 +225,7 @@ window.ISAAC_OVERRIDES = {
 
 `js/save-parser.js` 读取当前工具需要的 Achievement block 和 Event Counters block：
 
-- 校验 16 字节魔数 `ISAACNGSAVE09R  `
+- 校验 16 字节魔数 `ISAACNGSAVE09R  ` / `ISAACNGSAVE10R  `
 - 跳过 `0x10` 的 32-bit header word
 - 要求第一个 block type 为 `1`
 - 读取 `blockSize` / `achievementCount`

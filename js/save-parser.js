@@ -6,6 +6,7 @@
   'use strict';
 
   const MAGIC = 'ISAACNGSAVE09R  ';
+  const REPENTANCE_PLUS_MAGIC = 'ISAACNGSAVE10R  ';
   // 成就位不记录难度；事件计数器按角色与标记保存 0/1/2，编号需和游戏角色顺序对应。
   const NORMAL_CHARACTER_MARK_COUNTER_BASES = [27, 41, 55, 69, 83, 97, 116, 130, 144, 173, 423, 457];
   const TAINTED_CHARACTER_MARK_COUNTER_BASES = [199, 218, 237, 256, 275, 294, 313, 332, 351, 389, 423, 457];
@@ -30,7 +31,7 @@
     let cursor = 0;
     let magic = '';
     for (let i = 0; i < 16; i += 1) magic += String.fromCharCode(dv.getUint8(cursor++));
-    if (magic !== MAGIC) {
+    if (magic !== MAGIC && magic !== REPENTANCE_PLUS_MAGIC) {
       throw new Error(`存档格式不受支持：文件头为 ${JSON.stringify(magic)}`);
     }
 
