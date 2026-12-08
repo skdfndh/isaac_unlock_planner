@@ -580,3 +580,6 @@ code { background: rgba(255,255,255,.05); padding: 2px 5px; border-radius: 5px; 
 .craft-recipe-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .craft-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-left: auto; }
 .craft-pin-button[aria-pressed="true"] { color: var(--accent); }
+.craft-recipe-availability, .craft-recipe-shortage { color: var(--muted); font-size: .8rem; }
+.craft-recipe-availability { margin-right: 6px; }
+.craft-recipe-availability.is-craftable { color: var(--accent); font-weight: 600; }

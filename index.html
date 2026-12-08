@@ -10,7 +10,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>以撒开荒解锁规划器</title>
   <link rel="icon" type="image/png" href="./assets/icon.png?v=20261020004347" />
-  <link rel="stylesheet" href="./styles.css?v=20261208.5" />
+  <link rel="stylesheet" href="./styles.css?v=20261208.6" />
 </head>
 <body>
   <div class="app-shell">
@@ -120,7 +120,7 @@
         <div class="section-heading">
           <div>
             <h2 id="craftTitle">里该隐合成表</h2>
-            <p class="muted">输入暂停菜单的种子，分页查看本局全部配方。</p>
+            <p class="muted">输入暂停菜单的种子，分页查看本局单人配方。</p>
           </div>
         </div>
         <section class="craft-pinned" id="craftPinned" aria-labelledby="craftPinnedTitle" hidden>
@@ -186,7 +186,7 @@
                 <span id="craftMaterialTotal">已选 0 个</span>
                 <button type="button" class="secondary-button compact-button" id="craftClearMaterials">清空材料</button>
               </div>
-              <p class="muted">点图标或改数量，再查询现有材料能做的配方。</p>
+              <p class="muted">填手头的材料，优先查看现在能做或缺料最少的配方。</p>
               <div class="craft-materials" id="craftMaterials"></div>
               <div class="craft-actions">
                 <button type="button" class="primary-button" id="craftApplyMaterials">按材料查配方</button>
@@ -231,8 +231,8 @@
   <script src="./js/save-parser.js?v=20261130-1"></script>
   <script src="./data/crafting-names.js?v=20261208.2"></script>
   <script src="./js/crafting-engine.js?v=20261208.2"></script>
-  <script src="./js/crafting-overview.js?v=20261208.5"></script>
-  <script src="./js/crafting-view.js?v=20261208.5"></script>
+  <script src="./js/crafting-overview.js?v=20261208.6"></script>
+  <script src="./js/crafting-view.js?v=20261208.6"></script>
   <script src="./js/app.js?v=20261208.2"></script>
 </body>
 </html>

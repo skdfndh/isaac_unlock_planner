@@ -1,22 +1,47 @@
-window.findIsaacCraftingOverview = function (api, version, seed, options, available, achievements, onProgress) {
+window.findIsaacCraftingOverview = function (api, version, seed, options, available, achievements, onProgress, stock) {
   const {
     PICKUPS, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY,
     SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk,
   } = api;
-  const limits = Array.from({ length: PICKUP_COUNT }, (_, id) => PICKUPS[id] ? (available ? available[id] || 0 : 8) : 0);
   const bagSize = 8;
   const fixedFlag = 1 << 15;
-  // 用组合序号定位原料，每条配方只存两字节的结果和固定配方标记。
-  const ways = Array.from({ length: PICKUP_COUNT + 1 }, () => new Uint32Array(bagSize + 1));
-  ways[PICKUP_COUNT][0] = 1;
+  const limits = Array.from({ length: PICKUP_COUNT }, (_, id) => {
+    // 保留原游戏的材料编号，单人一览跳过里蓝人产生的便便掉落物。
+    if (!PICKUPS[id] || id === 29) return 0;
+    return available ? available[id] || 0 : bagSize;
+  });
+  const difficulty = RARITY.map((rarity) => rarity * 2);
+  difficulty[2] = 2;
+  for (const id of [12, 15, 21, 22]) difficulty[id] = 1;
+  const maxDifficulty = Math.max(...difficulty);
+  // 少缺一个材料的优先级高于任何一个整袋的稀有度差值。
+  const shortageWeight = stock ? bagSize * maxDifficulty + 1 : 0;
+  const maxRank = bagSize * (shortageWeight + maxDifficulty);
+  const held = Uint8Array.from(limits, (_, id) => stock?.[id] || 0);
+  const unitCost = Uint16Array.from(limits, (_, id) => shortageWeight + (difficulty[id] || 0));
+  const costFor = (id, copies) => Math.max(0, copies - held[id]) * unitCost[id];
+
+  // 按材料编号、剩余件数和排序分统计组合，以便用序号取回材料。
+  const ways = Array.from({ length: PICKUP_COUNT + 1 }, () =>
+    Array.from({ length: bagSize + 1 }, () => new Uint32Array(maxRank + 1)));
+  const remaining = new Uint16Array(PICKUP_COUNT + 1);
+  ways[PICKUP_COUNT][0][0] = 1;
   for (let id = PICKUP_COUNT - 1; id > 0; id--) {
+    remaining[id] = remaining[id + 1] + limits[id];
     for (let left = 0; left <= bagSize; left++) {
+      const totals = ways[id][left];
       for (let copies = 0; copies <= Math.min(left, limits[id]); copies++) {
-        ways[id][left] += ways[id + 1][left - copies];
+        const cost = costFor(id, copies);
+        const suffix = ways[id + 1][left - copies];
+        for (let rank = 0; rank <= maxRank - cost; rank++) totals[rank + cost] += suffix[rank];
       }
     }
   }
-  const outcomes = new Uint16Array(ways[1][bagSize]);
+  const rankEnds = ways[1][bagSize].slice();
+  for (let rank = 1; rank < rankEnds.length; rank++) rankEnds[rank] += rankEnds[rank - 1];
+  const nextInRank = rankEnds.map((_, rank) => rank ? rankEnds[rank - 1] : 0);
+  // 每条配方仍只存两字节，按排序分直接写入对应区间。
+  const outcomes = new Uint16Array(rankEnds[maxRank]);
   const recipeCounts = new Uint32Array(fixedFlag);
   let indexedItem = null;
   let itemPositions = null;
@@ -70,19 +95,20 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
     return ids[low];
   }
 
-  function remember(item, cost, fixed) {
-    outcomes[visited - 1] = item | (fixed ? fixedFlag : 0);
+  function remember(item, rank, fixed) {
+    outcomes[nextInRank[rank]++] = item | (fixed ? fixedFlag : 0);
     recipeCounts[item]++;
+    const cost = rank * 2 + Number(!fixed);
     const previous = best.get(item);
     if (!previous || cost < previous.cost) best.set(item, { item, cost, fixed, bag: bag.slice() });
   }
 
-  function finish(rng, score, specials, blocked, cost, code) {
+  function finish(rng, score, specials, blocked, rank, code) {
     visited++;
     if (visited === 20000 || (visited & 0xfffff) === 0) onProgress?.(snapshot());
     const fixedItem = fixedBags.get(code);
     if (fixedItem != null && (!unlocked || unlocked[fixedItem])) {
-      remember(fixedItem, cost - 1024, true);
+      remember(fixedItem, rank, true);
       return;
     }
     const table = weightsFor(specials, blocked, score);
@@ -92,45 +118,50 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
       result = draw(table, rng);
       if ((!unlocked || unlocked[result]) && (!canReject || rollFilterOk(version.items[result], result, seed, options))) break;
     }
-    remember(result, cost, false);
+    remember(result, rank, false);
   }
 
-  function visit(depth, from, rng, score, specials, blocked, cost, code) {
+  function visit(depth, from, rng, score, specials, blocked, rank, code) {
     const left = bagSize - depth;
-    for (let id = from; PICKUPS[id] && ways[id][left] > 0; id++) {
+    for (let id = from; PICKUPS[id] && remaining[id] >= left; id++) {
       if (counts[id] >= limits[id]) continue;
       const slot = SPECIAL_SLOT[id];
       const nextRng = rngNext(rng, id);
       const nextScore = score + PICKUPS[id].value;
       const nextSpecials = slot < 0 ? specials : specials + 16 ** slot;
       const nextBlocked = blocked + BLOCKS_PLANETARIUM[id];
-      const nextCost = cost + 16 * RARITY[id] + Number(counts[id] === 0);
+      const nextRank = rank + (counts[id] < held[id] ? 0 : unitCost[id]);
       const nextCode = code * 32 + id;
       bag[depth] = id;
       counts[id]++;
-      if (left === 1) finish(nextRng, nextScore, nextSpecials, nextBlocked, nextCost, nextCode);
-      else visit(depth + 1, id, nextRng, nextScore, nextSpecials, nextBlocked, nextCost, nextCode);
+      if (left === 1) finish(nextRng, nextScore, nextSpecials, nextBlocked, nextRank, nextCode);
+      else visit(depth + 1, id, nextRng, nextScore, nextSpecials, nextBlocked, nextRank, nextCode);
       counts[id]--;
     }
   }
 
   function snapshot() {
-    return { recipes: [...best.values()].sort((a, b) => a.item - b.item), visited };
+    return { recipes: [...best.values()].sort((a, b) => a.item - b.item), visited, total: outcomes.length };
   }
 
   function bagAt(position) {
     const pickups = [];
     let left = bagSize;
+    let rank = rankEnds.findIndex((end) => end > position);
+    position -= rank ? rankEnds[rank - 1] : 0;
     for (let id = 1; left > 0 && id < PICKUP_COUNT; id++) {
       // 枚举按材料编号递增，同种材料取得越多，组合在这一段排得越靠前。
       for (let copies = Math.min(left, limits[id]); copies >= 0; copies--) {
-        const block = ways[id + 1][left - copies];
+        const cost = costFor(id, copies);
+        if (cost > rank) continue;
+        const block = ways[id + 1][left - copies][rank - cost];
         if (position >= block) {
           position -= block;
           continue;
         }
         for (let i = 0; i < copies; i++) pickups.push(id);
         left -= copies;
+        rank -= cost;
         break;
       }
     }

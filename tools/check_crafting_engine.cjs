@@ -24,7 +24,7 @@ const overview = context.window.findIsaacCraftingOverview;
 const recipeSeed = engine.parseSeed('6JYQ KSQJ');
 const version = engine.data.versions.repplus;
 const limits = Array(engine.PICKUP_COUNT).fill(0);
-for (const id of [1, 8, 15, engine.PICKUP_COUNT - 1]) limits[id] = 8;
+for (const id of [1, 8, 15, 29, engine.PICKUP_COUNT - 1]) limits[id] = 8;
 const locked = Array(650).fill(false);
 for (const achievements of [null, locked]) {
   const expected = new Map();
@@ -65,6 +65,8 @@ for (const achievements of [null, locked]) {
   }
   assert.equal(all.length, 45);
   assert.equal(expected.size, 0);
+  assert.ok(all.every(({ bag }, index) => index === 0 ||
+    bag.filter((id) => id === 15).length >= all[index - 1].bag.filter((id) => id === 15).length));
   assert.equal(getPage(null, 999, 10).page, 4);
   for (const [id, count] of targetCounts) {
     const result = getPage(id, 0, 45);
@@ -76,7 +78,7 @@ for (const achievements of [null, locked]) {
   const fixedInThisSave = output(Array(8).fill(15)) === 106;
   assert.equal(recipes.some((recipe) => recipe.item === 106 && recipe.fixed), fixedInThisSave);
 }
-console.log('本局配方验证通过（全部组合无遗漏、按道具分页、解锁筛选及固定配方优先）。');
+console.log('本局配方验证通过（常见材料优先、排除大便、分页无遗漏及解锁筛选）。');
 
 const steamSeed = engine.parseSeed('FL0Z MSFM');
 const steamLimits = Array(engine.PICKUP_COUNT).fill(0);
@@ -86,3 +88,24 @@ const steamRecipes = new Set(steam.rows.map(({ bag }) => bag.join(',')));
 assert.ok(steamRecipes.has('2,2,2,2,8,8,8,8'));
 assert.ok(steamRecipes.has('8,8,8,8,8,9,9,15'));
 console.log('Steam 大促复现通过（同一局可查询到截图中的两套配方）。');
+
+const stock = Array(engine.PICKUP_COUNT).fill(0);
+Object.assign(stock, { 2: 4, 8: 5, 9: 2 });
+const sorted = overview(engine, version, steamSeed, { greed: true }, steamLimits, null, null, stock);
+function shortage(bag) {
+  const remaining = stock.slice();
+  return bag.reduce((missing, id) => missing + Number(--remaining[id] < 0), 0);
+}
+const priority = sorted.getPage(null, 0, sorted.visited).rows;
+assert.equal(shortage(priority[0].bag), 0);
+assert.ok(priority.some(({ bag }) => shortage(bag) === 1));
+assert.ok(priority.every(({ bag }, index) => index === 0 || shortage(bag) >= shortage(priority[index - 1].bag)));
+const steamSorted = sorted.getPage(64, 0, 100).rows;
+assert.ok(steamSorted.every(({ bag }, index) => index === 0 || shortage(bag) >= shortage(steamSorted[index - 1].bag)));
+const steamHave = steamSorted.findIndex(({ bag }) => bag.join(',') === '2,2,2,2,8,8,8,8');
+const steamAlmost = steamSorted.findIndex(({ bag }) => bag.join(',') === '8,8,8,8,8,9,9,15');
+assert.equal(shortage(steamSorted[steamHave].bag), 0);
+assert.equal(shortage(steamSorted[steamAlmost].bag), 1);
+assert.ok(steamHave < steamAlmost);
+assert.equal(shortage(sorted.recipes.find(({ item }) => item === 64).bag), 0);
+console.log('手头材料排序验证通过（能合成、缺一种材料、缺更多材料和置顶配方）。');

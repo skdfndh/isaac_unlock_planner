@@ -10,7 +10,7 @@
     '', '红心', '魂心', '黑心', '永恒之心', '金心', '骨心', '腐心',
     '一分钱', '五分钱', '十分钱', '幸运币', '钥匙', '金钥匙', '充能钥匙',
     '炸弹', '金炸弹', '超级炸弹', '微型电池', '小电池', '大电池',
-    '卡牌', '胶囊', '符文', '骰子碎片', '破碎钥匙', '金硬币', '金胶囊', '金电池', '大便',
+    '卡牌', '胶囊', '符文', '骰子碎片', '破碎钥匙', '金硬币', '金胶囊', '金电池',
   ];
   const aliases = {
     12: ['蘑菇', '魔菇'],
@@ -130,13 +130,19 @@
     const recipe = text('div', '', 'craft-recipe-pickups');
     const counts = new Map();
     for (const pickup of bag) counts.set(pickup, (counts.get(pickup) || 0) + 1);
+    let missing = 0;
     for (const [pickup, count] of counts) {
+      const shortage = appliedMaterials ? Math.max(0, count - appliedMaterials[pickup]) : 0;
+      missing += shortage;
       const group = text('span', '', 'craft-recipe-pickup');
-      group.title = slots[pickup] + ' ×' + count;
+      group.title = slots[pickup] + ' ×' + count + (shortage ? '，缺 ' + shortage : '');
       group.setAttribute('aria-label', group.title);
       group.append(icon('pickup', pickup), text('span', '×' + count));
+      if (shortage) group.append(text('span', '缺 ' + shortage, 'craft-recipe-shortage'));
       recipe.append(group);
     }
+    if (appliedMaterials) recipe.prepend(text('span', missing ? '还差 ' + missing + ' 个' : '可合成',
+      'craft-recipe-availability' + (missing ? '' : ' is-craftable')));
     return recipe;
   }
 
@@ -192,7 +198,7 @@
   }
 
   function syncPinContext() {
-    const key = [engine.parseSeed(get('craftSeed').value), get('craftVersion').value, get('craftGreed').checked].join(':');
+    const key = [engine.parseSeed(get('craftSeed').value), get('craftVersion').value, get('craftGreed').checked, appliedMaterials?.join(',')].join(':');
     if (key === pinContext) return;
     pinContext = key;
     pinnedRecipes.clear();
@@ -271,8 +277,8 @@
     input.closest('.craft-material').classList.toggle('has-material', value > 0);
     const total = materials.reduce((sum, n) => sum + n, 0);
     get('craftMaterialTotal').textContent = '已选 ' + total + ' 个';
-    const needsApply = appliedMaterials && materials.some((amount, index) => amount !== appliedMaterials[index]);
-    get('craftMaterialStatus').textContent = needsApply ? '数量已调整，查询后更新结果。' : '';
+    const needsApply = materials.some((amount, index) => amount !== (appliedMaterials?.[index] || 0));
+    get('craftMaterialStatus').textContent = needsApply ? '点击「按材料查配方」更新排序。' : '';
   }
 
   function renderMaterials() {
@@ -309,7 +315,7 @@
     recipePage = index;
     recipePageCount = Math.ceil(total / pageSize);
     const scope = currentSave ? '按已载入存档' : '按道具全部解锁';
-    const range = appliedMaterials ? '按所选材料' : '不限材料';
+    const range = appliedMaterials ? '缺料少的优先' : '常见材料优先';
     const description = target ? target.name : '本局 ' + formatCount.format(results.length) + ' 种道具';
     get('craftStatus').textContent = description + ' · ' + formatCount.format(total) + ' 条配方 · ' + range + ' · ' + scope;
     const items = rows.map(({ item: id, bag, fixed }) => {
@@ -353,9 +359,9 @@
           return;
         }
         const { seed, counts, options, version, achievements } = data;
-        result = overview(api, api.data.versions[version], seed, options, counts, achievements, (update) => {
-          self.postMessage({ ...update, partial: true, progress: counts ? null : Math.floor(100 * update.visited / api.TOTAL_BAGS) });
-        });
+        result = overview(api, api.data.versions[version], seed, options, null, achievements, (update) => {
+          self.postMessage({ ...update, partial: true, progress: Math.floor(100 * update.visited / update.total) });
+        }, counts);
         self.postMessage({ recipes: result.recipes });
       } catch (error) {
         self.postMessage({ error: error.message });
@@ -422,9 +428,7 @@
       }
       results = data.recipes;
       if (data.partial) {
-        searchProgress = data.progress == null
-          ? '正在计算本局配方 · 已检查 ' + formatCount.format(data.visited) + ' 个组合'
-          : '正在计算本局配方 · ' + data.progress + '%';
+        searchProgress = '正在计算本局配方 · ' + data.progress + '%';
         status.textContent = searchProgress + ' · 已找到 ' + formatCount.format(results.length) + ' 种道具';
         updatePinnedPanel();
         return;
@@ -476,8 +480,8 @@
   });
   get('craftApplyMaterials').addEventListener('click', () => {
     const status = get('craftMaterialStatus');
-    if (materials.reduce((sum, count) => sum + count, 0) < 8) {
-      status.textContent = '请选择至少 8 个可用材料。';
+    if (!materials.some(Boolean)) {
+      status.textContent = '请先填写至少 1 个手头材料。';
       return;
     }
     if (engine.parseSeed(get('craftSeed').value) === null) {
@@ -486,7 +490,6 @@
     }
     status.textContent = '';
     appliedMaterials = materials.slice();
-    selectTarget(null);
     runSearch();
     const heading = get('craftResultTitle');
     heading.focus({ preventScroll: true });
