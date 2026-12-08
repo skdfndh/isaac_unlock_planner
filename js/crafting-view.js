@@ -31,6 +31,7 @@
     }));
   const byId = new Map(catalog.map((item) => [item.id, item]));
   const materials = new Array(slots.length).fill(0);
+  let appliedMaterials = null;
   const pageSize = 32;
   const pinKey = 'isaac-unlock-planner.crafting-pins';
   const pinnedItems = readPinnedItems();
@@ -249,16 +250,16 @@
     get('craftNext').disabled = page === last;
   }
 
-  function updateMaterial(id, count, recalculate = true) {
+  function updateMaterial(id, count) {
     const value = Math.max(0, Math.min(8, Math.trunc(Number(count)) || 0));
     const input = get('craftMaterial' + id);
     input.value = value;
-    const changed = materials[id] !== value;
     materials[id] = value;
     input.closest('.craft-material').classList.toggle('has-material', value > 0);
     const total = materials.reduce((sum, n) => sum + n, 0);
     get('craftMaterialTotal').textContent = '已选 ' + total + ' 个';
-    if (changed && recalculate) scheduleSearch();
+    const needsApply = appliedMaterials && materials.some((amount, index) => amount !== appliedMaterials[index]);
+    get('craftMaterialStatus').textContent = needsApply ? '数量已调整，查询后更新结果。' : '';
   }
 
   function renderMaterials() {
@@ -289,7 +290,7 @@
     if (results === null) return;
     const visible = target ? results.filter(({ item }) => item === target.id) : results;
     const scope = currentSave ? '按已载入存档' : '按道具全部解锁';
-    const total = (materials.some(Boolean) ? '按所选材料' : '不限材料') + ' · ' + scope;
+    const total = (appliedMaterials ? '按所选材料' : '不限材料') + ' · ' + scope;
     get('craftStatus').textContent = searchProgress
       ? searchProgress + (target
         ? (visible.length ? ' · 已找到配方，仍在比较' : ' · 正在查找该道具')
@@ -357,11 +358,6 @@
       return;
     }
     if (event) seedText.value = engine.normalizeSeed(seedText.value);
-    const total = materials.reduce((sum, n) => sum + n, 0);
-    if (total > 0 && total < 8) {
-      status.textContent = '按材料筛选需至少 8 个。清空材料可查看本局一览。';
-      return;
-    }
     const script = '(' + searchWorker.toString() + ')(' + createEngine.toString()
       + ', ' + window.findIsaacCraftingOverview.toString() + ');';
     const url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
@@ -404,7 +400,7 @@
     };
     worker.postMessage({
       seed,
-      counts: total ? materials : null,
+      counts: appliedMaterials,
       version: get('craftVersion').value,
       options: { greed: get('craftGreed').checked },
       achievements: currentSave?.achievements ?? null,
@@ -437,9 +433,32 @@
     selectTarget(null);
     get('craftResultTitle').focus();
   });
+  get('craftApplyMaterials').addEventListener('click', () => {
+    const status = get('craftMaterialStatus');
+    if (materials.reduce((sum, count) => sum + count, 0) < 8) {
+      status.textContent = '请选择至少 8 个可用材料。';
+      return;
+    }
+    if (engine.parseSeed(get('craftSeed').value) === null) {
+      status.textContent = '请先填写有效的 8 位种子。';
+      return;
+    }
+    status.textContent = '';
+    appliedMaterials = materials.slice();
+    selectTarget(null);
+    runSearch();
+    const heading = get('craftResultTitle');
+    heading.focus({ preventScroll: true });
+    const offset = get('craftPinned').offsetHeight + 16;
+    window.scrollTo({ top: window.scrollY + get('craftResults').getBoundingClientRect().top - offset });
+  });
   get('craftClearMaterials').addEventListener('click', () => {
-    for (let id = 1; id < slots.length; id++) updateMaterial(id, 0, false);
-    scheduleSearch();
+    for (let id = 1; id < slots.length; id++) updateMaterial(id, 0);
+    if (appliedMaterials) {
+      appliedMaterials = null;
+      get('craftMaterialStatus').textContent = '';
+      scheduleSearch();
+    }
   });
   get('craftVersion').addEventListener('change', () => {
     if (target && !engine.data.versions[get('craftVersion').value].items[target.id]) target = null;
