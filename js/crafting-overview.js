@@ -3,13 +3,25 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
     PICKUPS, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY,
     SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk,
   } = api;
-  const limits = available || new Array(PICKUP_COUNT).fill(8);
-  const remaining = new Uint16Array(PICKUP_COUNT + 1);
+  const limits = Array.from({ length: PICKUP_COUNT }, (_, id) => PICKUPS[id] ? (available ? available[id] || 0 : 8) : 0);
+  const bagSize = 8;
+  const fixedFlag = 1 << 15;
+  // 用组合序号定位原料，每条配方只存两字节的结果和固定配方标记。
+  const ways = Array.from({ length: PICKUP_COUNT + 1 }, () => new Uint32Array(bagSize + 1));
+  ways[PICKUP_COUNT][0] = 1;
   for (let id = PICKUP_COUNT - 1; id > 0; id--) {
-    remaining[id] = remaining[id + 1] + (limits[id] || 0);
+    for (let left = 0; left <= bagSize; left++) {
+      for (let copies = 0; copies <= Math.min(left, limits[id]); copies++) {
+        ways[id][left] += ways[id + 1][left - copies];
+      }
+    }
   }
+  const outcomes = new Uint16Array(ways[1][bagSize]);
+  const recipeCounts = new Uint32Array(fixedFlag);
+  let indexedItem = null;
+  let itemPositions = null;
   const counts = new Uint8Array(PICKUP_COUNT);
-  const bag = new Array(8);
+  const bag = new Array(bagSize);
   const best = new Map();
   const tables = new Map();
   const fixedBags = new Map(Object.entries(version.fixed).map(([recipe, item]) => [
@@ -59,6 +71,8 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
   }
 
   function remember(item, cost, fixed) {
+    outcomes[visited - 1] = item | (fixed ? fixedFlag : 0);
+    recipeCounts[item]++;
     const previous = best.get(item);
     if (!previous || cost < previous.cost) best.set(item, { item, cost, fixed, bag: bag.slice() });
   }
@@ -82,8 +96,8 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
   }
 
   function visit(depth, from, rng, score, specials, blocked, cost, code) {
-    const left = 8 - depth;
-    for (let id = from; PICKUPS[id] && remaining[id] >= left; id++) {
+    const left = bagSize - depth;
+    for (let id = from; PICKUPS[id] && ways[id][left] > 0; id++) {
       if (counts[id] >= limits[id]) continue;
       const slot = SPECIAL_SLOT[id];
       const nextRng = rngNext(rng, id);
@@ -104,6 +118,45 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
     return { recipes: [...best.values()].sort((a, b) => a.item - b.item), visited };
   }
 
+  function bagAt(position) {
+    const pickups = [];
+    let left = bagSize;
+    for (let id = 1; left > 0 && id < PICKUP_COUNT; id++) {
+      // 枚举按材料编号递增，同种材料取得越多，组合在这一段排得越靠前。
+      for (let copies = Math.min(left, limits[id]); copies >= 0; copies--) {
+        const block = ways[id + 1][left - copies];
+        if (position >= block) {
+          position -= block;
+          continue;
+        }
+        for (let i = 0; i < copies; i++) pickups.push(id);
+        left -= copies;
+        break;
+      }
+    }
+    return pickups;
+  }
+
+  function getPage(item, requested, pageSize) {
+    const total = item == null ? visited : recipeCounts[item] || 0;
+    const page = Math.max(0, Math.min(requested, Math.ceil(total / pageSize) - 1));
+    if (item != null && item !== indexedItem) {
+      // 只为当前选中的道具建立索引，切换道具时释放上一个索引。
+      indexedItem = item;
+      itemPositions = new Uint32Array(total);
+      for (let position = 0, count = 0; position < visited && count < total; position++) {
+        if ((outcomes[position] & ~fixedFlag) === item) itemPositions[count++] = position;
+      }
+    }
+    const rows = [];
+    for (let index = page * pageSize; index < Math.min(total, (page + 1) * pageSize); index++) {
+      const position = item == null ? index : itemPositions[index];
+      const output = outcomes[position];
+      rows.push({ item: output & ~fixedFlag, bag: bagAt(position), fixed: Boolean(output & fixedFlag) });
+    }
+    return { page, total, rows };
+  }
+
   visit(0, 1, seed, 0, 0, 0, 0, 0);
-  return snapshot();
+  return { ...snapshot(), getPage };
 };

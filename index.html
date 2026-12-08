@@ -10,7 +10,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>以撒开荒解锁规划器</title>
   <link rel="icon" type="image/png" href="./assets/icon.png?v=20261020004347" />
-  <link rel="stylesheet" href="./styles.css?v=20261208.3" />
+  <link rel="stylesheet" href="./styles.css?v=20261208.5" />
 </head>
 <body>
   <div class="app-shell">
@@ -120,7 +120,7 @@
         <div class="section-heading">
           <div>
             <h2 id="craftTitle">里该隐合成表</h2>
-            <p class="muted">输入暂停菜单的种子，自动查看本局道具和推荐配方。</p>
+            <p class="muted">输入暂停菜单的种子，分页查看本局全部配方。</p>
           </div>
         </div>
         <section class="craft-pinned" id="craftPinned" aria-labelledby="craftPinnedTitle" hidden>
@@ -147,15 +147,23 @@
           </div>
           <div class="craft-results" id="craftResults" aria-labelledby="craftResultTitle">
             <div class="craft-pane-title">
-              <h3 id="craftResultTitle" tabindex="-1">本局道具合成一览</h3>
+              <h3 id="craftResultTitle" tabindex="-1">本局全部合成配方</h3>
               <div class="craft-result-actions">
                 <span id="craftTargetPin"></span>
                 <button type="button" class="secondary-button compact-button" id="craftClearTarget" hidden>返回一览</button>
               </div>
             </div>
             <p class="muted" id="craftStatus" role="status"></p>
-            <ol class="craft-recipes" id="craftRecipes"></ol>
-            <button type="button" class="secondary-button compact-button" id="craftMoreResults" hidden>显示更多道具</button>
+            <ol class="craft-recipes" id="craftRecipes" tabindex="0" aria-label="当前页合成配方"></ol>
+            <nav class="craft-pagination craft-recipe-pagination" id="craftRecipePagination" aria-label="合成配方分页" hidden>
+              <button type="button" class="secondary-button compact-button" id="craftRecipePrevious">上一页</button>
+              <span id="craftRecipePageLabel" role="status"></span>
+              <button type="button" class="secondary-button compact-button" id="craftRecipeNext">下一页</button>
+              <div class="craft-recipe-jump">
+                <input id="craftRecipePage" type="number" min="1" step="1" inputmode="numeric" aria-label="要跳转的配方页码" />
+                <button type="button" class="secondary-button compact-button" id="craftRecipeJump">跳转</button>
+              </div>
+            </nav>
           </div>
           <div class="craft-columns">
             <section class="craft-pane" aria-labelledby="craftItemTitle">
@@ -223,8 +231,8 @@
   <script src="./js/save-parser.js?v=20261130-1"></script>
   <script src="./data/crafting-names.js?v=20261208.2"></script>
   <script src="./js/crafting-engine.js?v=20261208.2"></script>
-  <script src="./js/crafting-overview.js?v=20261208.2"></script>
-  <script src="./js/crafting-view.js?v=20261208.4"></script>
+  <script src="./js/crafting-overview.js?v=20261208.5"></script>
+  <script src="./js/crafting-view.js?v=20261208.5"></script>
   <script src="./js/app.js?v=20261208.2"></script>
 </body>
 </html>

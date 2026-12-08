@@ -40,7 +40,11 @@
   let target = null;
   let page = 0;
   let results = null;
-  let resultSize = pageSize;
+  let recipePage = 0;
+  let recipePageCount = 0;
+  let pageRequest = 0;
+  let overviewReady = false;
+  const formatCount = new Intl.NumberFormat('zh-CN');
   let currentWorker = null;
   let workerUrl = null;
   let pendingSearch = null;
@@ -152,7 +156,9 @@
       const name = byId.get(id).name;
       const row = text('li', '', 'craft-recipe');
       row.dataset.pinnedItem = id;
-      const label = text('div', '', 'craft-recipe-label');
+      const label = text('button', '', 'craft-recipe-label craft-recipe-target');
+      label.type = 'button';
+      label.dataset.item = id;
       label.append(icon('item', id), text('strong', name));
       const match = pinnedRecipes.get(id);
       const description = results && !searchProgress ? '当前条件下暂无配方'
@@ -192,23 +198,30 @@
     pinnedRecipes.clear();
   }
 
+  function finishSearch() {
+    get('craftCancel').hidden = true;
+    get('craftSubmit').disabled = false;
+  }
+
   function stopSearch() {
     if (currentWorker) currentWorker.terminate();
     currentWorker = null;
     if (workerUrl) URL.revokeObjectURL(workerUrl);
     workerUrl = null;
-    get('craftCancel').hidden = true;
-    get('craftSubmit').disabled = false;
+    finishSearch();
   }
 
   function clearResults() {
     syncPinContext();
     stopSearch();
     results = null;
-    resultSize = pageSize;
+    overviewReady = false;
+    recipePage = 0;
+    recipePageCount = 0;
     searchProgress = '';
     get('craftRecipes').replaceChildren();
-    get('craftMoreResults').hidden = true;
+    get('craftRecipes').removeAttribute('aria-busy');
+    get('craftRecipePagination').hidden = true;
     get('craftStatus').textContent = '';
     updatePinnedPanel();
   }
@@ -220,7 +233,7 @@
     else label.textContent = '未指定目标，显示本局合成一览';
     get('craftClearTarget').hidden = !target;
     get('craftTargetPin').replaceChildren(...(target ? [pinButton(target.id)] : []));
-    get('craftResultTitle').textContent = target ? target.name + ' · 本局推荐配方' : '本局道具合成一览';
+    get('craftResultTitle').textContent = target ? target.name + ' · 本局全部配方' : '本局全部合成配方';
   }
 
   function renderCatalog() {
@@ -285,21 +298,21 @@
     }
   }
 
-  function showRecipes() {
-    updatePinnedPanel();
-    if (results === null) return;
-    const visible = target ? results.filter(({ item }) => item === target.id) : results;
+  function requestRecipePage(requested) {
+    if (!overviewReady) return;
+    const next = Math.max(0, Math.min(requested, recipePageCount - 1));
+    currentWorker.postMessage({ page: next, pageSize, item: target?.id ?? null, request: ++pageRequest });
+    get('craftRecipes').setAttribute('aria-busy', 'true');
+  }
+
+  function showRecipes({ rows, page: index, total }) {
+    recipePage = index;
+    recipePageCount = Math.ceil(total / pageSize);
     const scope = currentSave ? '按已载入存档' : '按道具全部解锁';
-    const total = (appliedMaterials ? '按所选材料' : '不限材料') + ' · ' + scope;
-    get('craftStatus').textContent = searchProgress
-      ? searchProgress + (target
-        ? (visible.length ? ' · 已找到配方，仍在比较' : ' · 正在查找该道具')
-        : ' · 已找到 ' + results.length + ' 种道具')
-      : target
-      ? (visible.length ? '显示 ' + target.name + ' 的 1 条本局推荐配方 · ' + total
-        : '本局在当前条件下没有找到「' + target.name + '」的配方。')
-      : '本局可合成 ' + results.length + ' 种道具，每种显示 1 条推荐配方 · ' + total;
-    const items = visible.slice(0, resultSize).map(({ item: id, bag, fixed }) => {
+    const range = appliedMaterials ? '按所选材料' : '不限材料';
+    const description = target ? target.name : '本局 ' + formatCount.format(results.length) + ' 种道具';
+    get('craftStatus').textContent = description + ' · ' + formatCount.format(total) + ' 条配方 · ' + range + ' · ' + scope;
+    const items = rows.map(({ item: id, bag, fixed }) => {
       const item = byId.get(id);
       const name = item?.name || '道具 #' + id;
       const line = text('li', '', 'craft-recipe');
@@ -316,19 +329,34 @@
       line.append(label, actions);
       return line;
     });
-    get('craftRecipes').replaceChildren(...items);
-    get('craftMoreResults').hidden = visible.length <= resultSize;
+    const list = get('craftRecipes');
+    list.replaceChildren(...items);
+    list.scrollTop = 0;
+    list.removeAttribute('aria-busy');
+    get('craftRecipePagination').hidden = recipePageCount <= 1;
+    get('craftRecipePrevious').disabled = recipePage === 0;
+    get('craftRecipeNext').disabled = recipePage >= recipePageCount - 1;
+    get('craftRecipePage').value = recipePage + 1;
+    get('craftRecipePage').max = recipePageCount;
+    get('craftRecipePageLabel').textContent = recipePageCount
+      ? '第 ' + formatCount.format(recipePage + 1) + ' / ' + formatCount.format(recipePageCount) + ' 页'
+      : '';
   }
 
   function searchWorker(factory, overview) {
     const api = factory();
+    let result;
     self.onmessage = ({ data }) => {
-      const { seed, counts, options, version, achievements } = data;
       try {
-        const result = overview(api, api.data.versions[version], seed, options, counts, achievements, (update) => {
+        if ('page' in data) {
+          self.postMessage({ ...result.getPage(data.item, data.page, data.pageSize), request: data.request });
+          return;
+        }
+        const { seed, counts, options, version, achievements } = data;
+        result = overview(api, api.data.versions[version], seed, options, counts, achievements, (update) => {
           self.postMessage({ ...update, partial: true, progress: counts ? null : Math.floor(100 * update.visited / api.TOTAL_BAGS) });
         });
-        self.postMessage(result);
+        self.postMessage({ recipes: result.recipes });
       } catch (error) {
         self.postMessage({ error: error.message });
       }
@@ -371,32 +399,41 @@
     }
     workerUrl = url;
     currentWorker = worker;
-    status.textContent = '正在计算本局配方…';
+    searchProgress = '正在计算本局全部配方…';
+    status.textContent = searchProgress;
     get('craftSubmit').disabled = true;
     get('craftCancel').hidden = false;
+    const failed = (message) => {
+      clearResults();
+      status.textContent = message;
+    };
     worker.onerror = () => {
-      if (worker !== currentWorker) return;
-      stopSearch();
-      status.textContent = '配方计算失败，请重试。';
+      if (worker === currentWorker) failed('配方计算失败，请重试。');
     };
     worker.onmessage = ({ data }) => {
       if (worker !== currentWorker) return;
-      if (data.partial) {
-        searchProgress = data.progress == null
-          ? '正在计算本局配方 · 已检查 ' + data.visited.toLocaleString('zh-CN') + ' 个组合'
-          : '正在计算本局配方 · ' + data.progress + '%';
-        results = data.recipes;
-        showRecipes();
+      if (data.error) {
+        failed('配方计算失败。' + data.error);
         return;
       }
-      stopSearch();
-      if (data.error) {
-        status.textContent = '配方计算失败。' + data.error;
+      if ('request' in data) {
+        if (data.request === pageRequest) showRecipes(data);
+        return;
+      }
+      results = data.recipes;
+      if (data.partial) {
+        searchProgress = data.progress == null
+          ? '正在计算本局配方 · 已检查 ' + formatCount.format(data.visited) + ' 个组合'
+          : '正在计算本局配方 · ' + data.progress + '%';
+        status.textContent = searchProgress + ' · 已找到 ' + formatCount.format(results.length) + ' 种道具';
+        updatePinnedPanel();
         return;
       }
       searchProgress = '';
-      results = data.recipes;
-      showRecipes();
+      overviewReady = true;
+      finishSearch();
+      updatePinnedPanel();
+      requestRecipePage(0);
     };
     worker.postMessage({
       seed,
@@ -409,10 +446,14 @@
 
   function selectTarget(item) {
     target = item;
-    resultSize = pageSize;
+    recipePage = 0;
+    recipePageCount = 0;
     showTarget();
     renderCatalog();
-    showRecipes();
+    get('craftRecipes').replaceChildren();
+    get('craftRecipePagination').hidden = true;
+    if (overviewReady) get('craftStatus').textContent = '正在读取配方…';
+    requestRecipePage(0);
     if (item) get('craftClearTarget').focus();
   }
 
@@ -423,7 +464,7 @@
   get('craftSearch').addEventListener('input', () => { page = 0; renderCatalog(); });
   get('craftPrevious').addEventListener('click', () => { page--; renderCatalog(); });
   get('craftNext').addEventListener('click', () => { page++; renderCatalog(); });
-  for (const area of ['craftItems', 'craftRecipes']) {
+  for (const area of ['craftItems', 'craftRecipes', 'craftPinnedList']) {
     get(area).addEventListener('click', (event) => {
       const button = event.target.closest('[data-item]');
       if (button) selectTarget(byId.get(Number(button.dataset.item)));
@@ -482,11 +523,18 @@
     get('craftStatus').textContent = '已取消计算。';
     get('craftSubmit').focus();
   });
-  get('craftMoreResults').addEventListener('click', () => {
-    const firstNew = resultSize;
-    resultSize += pageSize;
-    showRecipes();
-    get('craftRecipes').children[firstNew]?.querySelector('button')?.focus();
+  get('craftRecipePrevious').addEventListener('click', () => requestRecipePage(recipePage - 1));
+  get('craftRecipeNext').addEventListener('click', () => requestRecipePage(recipePage + 1));
+  function jumpToRecipePage() {
+    const input = get('craftRecipePage');
+    if (input.value && input.reportValidity()) requestRecipePage(input.valueAsNumber - 1);
+    else if (!input.value) input.focus();
+  }
+  get('craftRecipeJump').addEventListener('click', jumpToRecipePage);
+  get('craftRecipePage').addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    event.preventDefault();
+    jumpToRecipePage();
   });
 
   window.IsaacCraftingView = {

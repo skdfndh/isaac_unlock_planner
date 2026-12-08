@@ -540,6 +540,9 @@ code { background: rgba(255,255,255,.05); padding: 2px 5px; border-radius: 5px; 
 .craft-material input { width: calc(100% - 8px); margin: 0 4px 4px; text-align: center; }
 .craft-pane-title button { margin-left: auto; }
 .craft-pagination { justify-content: space-between; margin-top: 10px; font-size: .85rem; }
+.craft-recipe-pagination { justify-content: flex-start; }
+.craft-recipe-jump { display: flex; align-items: center; gap: 5px; }
+#craftRecipePage { width: 10ch; }
 .craft-icon { width: 32px; height: 32px; display: inline-grid; place-items: center; flex: 0 0 32px; image-rendering: pixelated; background-repeat: no-repeat; }
 .craft-icon-item { background-image: url('./assets/crafting/collectibles.png'); }
 .craft-icon-item:not([style]) { background-image: none; }
