@@ -32,6 +32,10 @@
   const byId = new Map(catalog.map((item) => [item.id, item]));
   const materials = new Array(slots.length).fill(0);
   const pageSize = 32;
+  const pinKey = 'isaac-unlock-planner.crafting-pins';
+  const pinnedItems = readPinnedItems();
+  const pinnedRecipes = new Map();
+  let pinContext;
   let target = null;
   let page = 0;
   let results = null;
@@ -91,6 +95,102 @@
     return node;
   }
 
+  function readPinnedItems() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(pinKey) || '[]');
+      if (Array.isArray(saved)) return new Set(saved.filter((id) => byId.has(id)));
+    } catch {
+      // 存储不可用时仍可在当前页面置顶。
+    }
+    return new Set();
+  }
+
+  function updatePinButton(button, id) {
+    const pinned = pinnedItems.has(id);
+    const name = byId.get(id).name;
+    button.textContent = pinned ? '取消置顶' : '置顶';
+    button.setAttribute('aria-label', (pinned ? '取消置顶' : '置顶') + name);
+    button.setAttribute('aria-pressed', String(pinned));
+  }
+
+  function pinButton(id) {
+    const button = text('button', '', 'secondary-button compact-button craft-pin-button');
+    button.type = 'button';
+    button.dataset.craftPin = id;
+    updatePinButton(button, id);
+    return button;
+  }
+
+  function recipePickups(bag) {
+    const recipe = text('div', '', 'craft-recipe-pickups');
+    const counts = new Map();
+    for (const pickup of bag) counts.set(pickup, (counts.get(pickup) || 0) + 1);
+    for (const [pickup, count] of counts) {
+      const group = text('span', '', 'craft-recipe-pickup');
+      group.title = slots[pickup] + ' ×' + count;
+      group.setAttribute('aria-label', group.title);
+      group.append(icon('pickup', pickup), text('span', '×' + count));
+      recipe.append(group);
+    }
+    return recipe;
+  }
+
+  function updatePinnedPanel() {
+    const panel = get('craftPinned');
+    const list = get('craftPinnedList');
+    const focusedPin = list.contains(document.activeElement) ? document.activeElement.dataset.craftPin : null;
+    panel.hidden = pinnedItems.size === 0;
+    if (panel.hidden) {
+      list.replaceChildren();
+      return;
+    }
+    for (const recipe of results || []) {
+      if (pinnedItems.has(recipe.item)) pinnedRecipes.set(recipe.item, recipe);
+    }
+    const rows = [...pinnedItems].map((id) => {
+      const name = byId.get(id).name;
+      const row = text('li', '', 'craft-recipe');
+      row.dataset.pinnedItem = id;
+      const label = text('div', '', 'craft-recipe-label');
+      label.append(icon('item', id), text('strong', name));
+      const match = pinnedRecipes.get(id);
+      const description = results && !searchProgress ? '当前条件下暂无配方'
+        : engine.parseSeed(get('craftSeed').value) === null ? '输入本局种子查看配方' : '等待本局配方';
+      const actions = text('div', '', 'craft-recipe-actions');
+      actions.append(match ? recipePickups(match.bag) : text('small', description), pinButton(id));
+      row.append(label, actions);
+      return row;
+    });
+    list.replaceChildren(...rows);
+    if (focusedPin) list.querySelector('[data-craft-pin="' + focusedPin + '"]')?.focus({ preventScroll: true });
+  }
+
+  function togglePin(id, button) {
+    if (!byId.has(id)) return;
+    if (pinnedItems.has(id)) {
+      pinnedItems.delete(id);
+      pinnedRecipes.delete(id);
+    } else pinnedItems.add(id);
+    try {
+      localStorage.setItem(pinKey, JSON.stringify([...pinnedItems]));
+    } catch {
+      // 当前页面仍保留置顶状态。
+    }
+    updatePinnedPanel();
+    for (const control of section.querySelectorAll('[data-craft-pin="' + id + '"]')) updatePinButton(control, id);
+    if (!button.isConnected) {
+      const replacement = section.querySelector('[data-craft-pin="' + id + '"]');
+      (replacement || get('craftResultTitle')).focus({ preventScroll: true });
+    }
+  }
+
+  function syncPinContext() {
+    const key = [engine.parseSeed(get('craftSeed').value), get('craftVersion').value, get('craftGreed').checked].join(':');
+    if (key === pinContext) return;
+    pinContext = key;
+    pinnedRecipes.clear();
+  }
+
   function stopSearch() {
     if (currentWorker) currentWorker.terminate();
     currentWorker = null;
@@ -101,6 +201,7 @@
   }
 
   function clearResults() {
+    syncPinContext();
     stopSearch();
     results = null;
     resultSize = pageSize;
@@ -108,6 +209,7 @@
     get('craftRecipes').replaceChildren();
     get('craftMoreResults').hidden = true;
     get('craftStatus').textContent = '';
+    updatePinnedPanel();
   }
 
   function showTarget() {
@@ -116,6 +218,7 @@
     if (target) label.append(icon('item', target.id), text('strong', target.name + ' · #' + target.id));
     else label.textContent = '未指定目标，显示本局合成一览';
     get('craftClearTarget').hidden = !target;
+    get('craftTargetPin').replaceChildren(...(target ? [pinButton(target.id)] : []));
     get('craftResultTitle').textContent = target ? target.name + ' · 本局推荐配方' : '本局道具合成一览';
   }
 
@@ -182,6 +285,7 @@
   }
 
   function showRecipes() {
+    updatePinnedPanel();
     if (results === null) return;
     const visible = target ? results.filter(({ item }) => item === target.id) : results;
     const scope = currentSave ? '按已载入存档' : '按道具全部解锁';
@@ -205,17 +309,10 @@
       }
       label.append(icon('item', id), text('strong', name));
       if (fixed) label.append(text('small', '固定配方'));
-      const recipe = text('div', '', 'craft-recipe-pickups');
-      const counts = new Map();
-      for (const pickup of bag) counts.set(pickup, (counts.get(pickup) || 0) + 1);
-      for (const [pickup, count] of counts) {
-        const group = text('span', '', 'craft-recipe-pickup');
-        group.title = slots[pickup] + ' ×' + count;
-        group.setAttribute('aria-label', group.title);
-        group.append(icon('pickup', pickup), text('span', '×' + count));
-        recipe.append(group);
-      }
-      line.append(label, recipe);
+      const actions = text('div', '', 'craft-recipe-actions');
+      actions.append(recipePickups(bag));
+      if (!target && item) actions.append(pinButton(id));
+      line.append(label, actions);
       return line;
     });
     get('craftRecipes').replaceChildren(...items);
@@ -323,6 +420,10 @@
     if (item) get('craftClearTarget').focus();
   }
 
+  section.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-craft-pin]');
+    if (button) togglePin(Number(button.dataset.craftPin), button);
+  });
   get('craftSearch').addEventListener('input', () => { page = 0; renderCatalog(); });
   get('craftPrevious').addEventListener('click', () => { page--; renderCatalog(); });
   get('craftNext').addEventListener('click', () => { page++; renderCatalog(); });
@@ -373,6 +474,7 @@
     setSave(save) {
       if (currentSave === save) return;
       currentSave = save;
+      pinnedRecipes.clear();
       get('craftSaveStatus').textContent = save ? '计算使用当前已载入存档的解锁状态。' : '';
       scheduleSearch();
     },

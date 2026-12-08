@@ -559,3 +559,21 @@ code { background: rgba(255,255,255,.05); padding: 2px 5px; border-radius: 5px; 
 .craft-recipes { max-height: 300px; overflow-y: auto; overscroll-behavior: contain; }
 .craft-recipe-target { border: 0; padding: 0; background: transparent; cursor: pointer; text-align: left; }
 .craft-recipe-target:hover strong { color: var(--accent); text-decoration: underline; }
+
+.craft-pinned {
+  position: sticky;
+  top: 8px;
+  z-index: 2;
+  max-height: min(30vh, 13rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 12px 0;
+  padding: 10px 14px 0;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#craftPinnedList { padding: 0; margin: 6px 0 0; list-style: none; }
+.craft-recipe-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.craft-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-left: auto; }
+.craft-pin-button[aria-pressed="true"] { color: var(--accent); }

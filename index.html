@@ -10,7 +10,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>以撒开荒解锁规划器</title>
   <link rel="icon" type="image/png" href="./assets/icon.png?v=20261020004347" />
-  <link rel="stylesheet" href="./styles.css?v=20261208.2" />
+  <link rel="stylesheet" href="./styles.css?v=20261208.3" />
 </head>
 <body>
   <div class="app-shell">
@@ -123,6 +123,10 @@
             <p class="muted">输入暂停菜单的种子，自动查看本局道具和推荐配方。</p>
           </div>
         </div>
+        <section class="craft-pinned" id="craftPinned" aria-labelledby="craftPinnedTitle" hidden>
+          <h3 id="craftPinnedTitle">置顶道具</h3>
+          <ul id="craftPinnedList"></ul>
+        </section>
         <form id="craftForm">
           <div class="craft-options">
             <label>本局种子
@@ -144,7 +148,10 @@
           <div class="craft-results" aria-labelledby="craftResultTitle">
             <div class="craft-pane-title">
               <h3 id="craftResultTitle" tabindex="-1">本局道具合成一览</h3>
-              <button type="button" class="secondary-button compact-button" id="craftClearTarget" hidden>返回一览</button>
+              <div class="craft-result-actions">
+                <span id="craftTargetPin"></span>
+                <button type="button" class="secondary-button compact-button" id="craftClearTarget" hidden>返回一览</button>
+              </div>
             </div>
             <p class="muted" id="craftStatus" role="status"></p>
             <ol class="craft-recipes" id="craftRecipes"></ol>
@@ -213,7 +220,7 @@
   <script src="./data/crafting-names.js?v=20261208.2"></script>
   <script src="./js/crafting-engine.js?v=20261208.2"></script>
   <script src="./js/crafting-overview.js?v=20261208.2"></script>
-  <script src="./js/crafting-view.js?v=20261208.2"></script>
+  <script src="./js/crafting-view.js?v=20261208.3"></script>
   <script src="./js/app.js?v=20261208.2"></script>
 </body>
 </html>
