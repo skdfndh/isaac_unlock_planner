@@ -1186,6 +1186,15 @@
 
   function render() {
     document.querySelectorAll('.page-tab').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
+    const isCrafting = state.view === 'crafting';
+    document.getElementById('unlockSearch').hidden = isCrafting;
+    document.getElementById('unlockResults').hidden = isCrafting;
+    document.getElementById('craftingSection').hidden = !isCrafting;
+    if (isCrafting) {
+      el.selectorSection.hidden = true;
+      window.IsaacCraftingView.setSave(state.save);
+      return;
+    }
     document.querySelectorAll('.segment').forEach((b) => b.classList.toggle('active', b.dataset.sort === state.sort));
     el.showUnlocked.checked = state.showUnlocked;
     renderProfileControls();

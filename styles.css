@@ -488,3 +488,69 @@ code { background: rgba(255,255,255,.05); padding: 2px 5px; border-radius: 5px; 
   .profile-select { width: 100%; }
   .profile-status { width: 100%; }
 }
+
+
+.craft-section { margin-top: 24px; }
+.craft-section [hidden] { display: none; }
+.craft-section h3 { margin: 0; font-size: 1.05rem; }
+.craft-section p { line-height: 1.5; margin: 8px 0 12px; }
+.craft-options, .craft-actions, .craft-pane-title, .craft-target-row, .craft-pagination {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.craft-options { align-items: end; margin: 12px 0; }
+.craft-options label, .craft-pane > label { font-size: .875rem; color: var(--ink); }
+.craft-options label:not(.craft-check), .craft-pane > label { display: grid; gap: 6px; }
+.craft-section input:not([type="checkbox"]), .craft-section select {
+  min-height: 38px;
+  border: 1px solid #62574f;
+  border-radius: 8px;
+  padding: 6px 9px;
+  background: var(--panel-2);
+  color: var(--ink);
+}
+.craft-section input::placeholder { color: var(--muted); }
+.craft-section :is(button, input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.craft-section button:disabled { opacity: .5; cursor: default; }
+.craft-check { display: flex; align-items: center; gap: 5px; min-height: 38px; }
+#craftSeed { width: 12ch; }
+.craft-options .craft-save { margin: 0; }
+.craft-save:empty, #craftStatus:empty, .craft-recipes:empty { display: none; }
+.craft-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.craft-pane { min-width: 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.craft-pane > label { margin-top: 12px; }
+#craftSearch { width: 100%; margin: 6px 0 8px; }
+.craft-target-row { min-height: 42px; margin-bottom: 8px; }
+#craftTarget { display: flex; align-items: center; gap: 6px; font-size: .875rem; }
+.craft-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 5px; }
+.craft-materials { display: grid; grid-template-columns: repeat(auto-fill, minmax(67px, 1fr)); gap: 5px; }
+.craft-item, .craft-material {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+.craft-item, .craft-add-material { display: grid; justify-items: center; align-content: start; gap: 3px; padding: 4px; cursor: pointer; }
+.craft-item span:last-child, .craft-add-material span:last-child { font-size: .75rem; overflow-wrap: anywhere; }
+.craft-item:hover, .craft-material:hover { border-color: #96805f; }
+.craft-item[aria-pressed="true"], .craft-material.has-material { border-color: var(--accent); color: var(--accent); }
+.craft-add-material { width: 100%; background: transparent; color: inherit; border: 0; }
+.craft-material input { width: calc(100% - 8px); margin: 0 4px 4px; text-align: center; }
+.craft-pane-title button { margin-left: auto; }
+.craft-pagination { justify-content: space-between; margin-top: 10px; font-size: .85rem; }
+.craft-icon { width: 32px; height: 32px; display: inline-grid; place-items: center; flex: 0 0 32px; image-rendering: pixelated; background-repeat: no-repeat; }
+.craft-icon-item { background-image: url('./assets/crafting/collectibles.png'); }
+.craft-icon-item:not([style]) { background-image: none; }
+.craft-icon-pickup { background-image: url('./assets/crafting/pickups.png'); background-size: 256px 256px; }
+.craft-actions { margin: 12px 0; }
+.craft-results { margin-top: 16px; }
+.craft-recipes { padding: 0; margin: 8px 0; list-style: none; }
+.craft-recipe { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--line); }
+.craft-recipe-label, .craft-recipe-pickups, .craft-recipe-pickup { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.craft-recipe small, .craft-credit { color: var(--muted); font-size: .85rem; }
+.craft-recipe small { margin-left: 4px; }
+@media (max-width: 760px) {
+  .craft-columns { grid-template-columns: minmax(0, 1fr); }
+}

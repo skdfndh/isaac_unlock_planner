@@ -12,6 +12,7 @@
 - 默认按重要度排序，也可以切换回默认顺序。
 - 支持隐藏已解锁目标，只保留还需要完成的内容。
 - 支持在页面内调整推荐优先级，并导出 / 导入本地推荐配置。
+- **里该隐合成表**支持中文、英文、道具 ID 和模糊查找。可以点道具图标反查，或点材料图标输入数量，查看当前种子能做的道具。
 - 提供离线单文件版本 `isaac-unlock-planner-offline.html`。
 
 ## 直接使用
@@ -29,6 +30,12 @@
 ```
 
 在其中寻找时间最近的 `...persistentgamedata*.dat`；文件名中星号 `*` 对应第几个存档。
+
+## 里该隐合成表
+
+在暂停菜单记下 8 位种子，再打开 **里该隐合成表**。想查某个道具，选它后点击「查找这个道具的配方」。想按现有材料查，填至少 8 个可用材料并点击「计算可合成道具」。已载入存档时，按材料计算会参考本地存档的解锁状态。只选道具、材料留空的反查按全解锁计算。
+
+配方数据对应《忏悔》1.7.9b 与《忏悔+》1.9.7.15。合成模块来源和许可见 [THIRD_PARTY.md](THIRD_PARTY.md)。
 
 ## 推荐配置
 
@@ -73,6 +80,8 @@ tools/
 ## 开发与数据维护
 
 数据生成、效果抓取、推荐配置校验、离线单文件构建等维护流程见 [tools/data-rebuild.md](tools/data-rebuild.md)。
+
+配方引擎、图集和中文名称可通过 `python tools/build_crafting_data.py <tboi 本地仓库> <EID descriptions 目录>` 重新生成。生成后运行 `node tools/check_crafting_engine.cjs` 和 `python tools/build_offline_html.py`。
 
 存档解析由 `js/save-parser.js` 完成，只读取当前工具需要的 Achievement block。工具不会修改存档，也不需要 CRC 写回逻辑。
 
