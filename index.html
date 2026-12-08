@@ -10,7 +10,7 @@
   <meta http-equiv="Expires" content="0" />
   <title>以撒开荒解锁规划器</title>
   <link rel="icon" type="image/png" href="./assets/icon.png?v=20261020004347" />
-  <link rel="stylesheet" href="./styles.css?v=20261208.1" />
+  <link rel="stylesheet" href="./styles.css?v=20261208.2" />
 </head>
 <body>
   <div class="app-shell">
@@ -120,7 +120,7 @@
         <div class="section-heading">
           <div>
             <h2 id="craftTitle">里该隐合成表</h2>
-            <p class="muted">输入暂停菜单的种子，选道具反查，或点材料图标查看能做什么。</p>
+            <p class="muted">输入暂停菜单的种子，自动查看本局道具和推荐配方。</p>
           </div>
         </div>
         <form id="craftForm">
@@ -138,8 +138,17 @@
             <p class="craft-save muted" id="craftSaveStatus"></p>
           </div>
           <div class="craft-actions">
-            <button class="primary-button" id="craftSubmit" type="submit">计算可合成道具</button>
+            <button class="primary-button" id="craftSubmit" type="submit">重新计算</button>
             <button class="secondary-button" id="craftCancel" type="button" hidden>取消计算</button>
+          </div>
+          <div class="craft-results" aria-labelledby="craftResultTitle">
+            <div class="craft-pane-title">
+              <h3 id="craftResultTitle" tabindex="-1">本局道具合成一览</h3>
+              <button type="button" class="secondary-button compact-button" id="craftClearTarget" hidden>返回一览</button>
+            </div>
+            <p class="muted" id="craftStatus" role="status"></p>
+            <ol class="craft-recipes" id="craftRecipes"></ol>
+            <button type="button" class="secondary-button compact-button" id="craftMoreResults" hidden>显示更多道具</button>
           </div>
           <div class="craft-columns">
             <section class="craft-pane" aria-labelledby="craftItemTitle">
@@ -148,7 +157,6 @@
               <input id="craftSearch" type="search" maxlength="48" placeholder="例如：圣心、Sacred Heart、182" autocomplete="off" />
               <div class="craft-target-row">
                 <span id="craftTarget" aria-live="polite"></span>
-                <button type="button" class="secondary-button compact-button" id="craftClearTarget" hidden>清除目标</button>
               </div>
               <div class="craft-items" id="craftItems"></div>
               <div class="craft-pagination">
@@ -163,17 +171,11 @@
                 <span id="craftMaterialTotal">已选 0 个</span>
                 <button type="button" class="secondary-button compact-button" id="craftClearMaterials">清空材料</button>
               </div>
-              <p class="muted">点图标加一个，也可以直接改数量。选定道具后，材料留空可查询它的配方。</p>
+              <p class="muted">点图标或改数量，筛出用现有材料能做的配方。</p>
               <div class="craft-materials" id="craftMaterials"></div>
             </section>
           </div>
         </form>
-        <div class="craft-results" aria-labelledby="craftResultTitle">
-          <h3 id="craftResultTitle">配方结果</h3>
-          <p class="muted" id="craftStatus" role="status"></p>
-          <ol class="craft-recipes" id="craftRecipes"></ol>
-          <button type="button" class="secondary-button" id="craftMoreResults" hidden>显示更多</button>
-        </div>
         <p class="craft-credit muted">合成算法与图集来自 <a class="footer-link" href="https://github.com/akerson/tboi" target="_blank" rel="noopener noreferrer">akerson/tboi</a> 和 frto027 的灰机维基工具。合成模块采用 <a class="footer-link" href="https://creativecommons.org/licenses/by-nc-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 3.0</a>。</p>
       </section>
     </main>
@@ -208,9 +210,10 @@
   <script src="./data/overrides.js?v=20261020004347"></script>
   <script src="./data/recommendation_profiles.js?v=20261020004347"></script>
   <script src="./js/save-parser.js?v=20261130-1"></script>
-  <script src="./data/crafting-names.js?v=20261208.1"></script>
-  <script src="./js/crafting-engine.js?v=20261208.1"></script>
-  <script src="./js/crafting-view.js?v=20261208.1"></script>
-  <script src="./js/app.js?v=20261208.1"></script>
+  <script src="./data/crafting-names.js?v=20261208.2"></script>
+  <script src="./js/crafting-engine.js?v=20261208.2"></script>
+  <script src="./js/crafting-overview.js?v=20261208.2"></script>
+  <script src="./js/crafting-view.js?v=20261208.2"></script>
+  <script src="./js/app.js?v=20261208.2"></script>
 </body>
 </html>

@@ -34,9 +34,12 @@
   const pageSize = 32;
   let target = null;
   let page = 0;
-  let results = [];
+  let results = null;
   let resultSize = pageSize;
   let currentWorker = null;
+  let workerUrl = null;
+  let pendingSearch = null;
+  let searchProgress = '';
   let currentSave = null;
 
   function distance(a, b) {
@@ -91,13 +94,17 @@
   function stopSearch() {
     if (currentWorker) currentWorker.terminate();
     currentWorker = null;
+    if (workerUrl) URL.revokeObjectURL(workerUrl);
+    workerUrl = null;
     get('craftCancel').hidden = true;
     get('craftSubmit').disabled = false;
   }
 
   function clearResults() {
     stopSearch();
-    results = [];
+    results = null;
+    resultSize = pageSize;
+    searchProgress = '';
     get('craftRecipes').replaceChildren();
     get('craftMoreResults').hidden = true;
     get('craftStatus').textContent = '';
@@ -107,9 +114,9 @@
     const label = get('craftTarget');
     label.replaceChildren();
     if (target) label.append(icon('item', target.id), text('strong', target.name + ' · #' + target.id));
-    else label.textContent = '未指定道具，将列出所选材料能合成的道具';
+    else label.textContent = '未指定目标，显示本局合成一览';
     get('craftClearTarget').hidden = !target;
-    get('craftSubmit').textContent = target ? '查找这个道具的配方' : '计算可合成道具';
+    get('craftResultTitle').textContent = target ? target.name + ' · 本局推荐配方' : '本局道具合成一览';
   }
 
   function renderCatalog() {
@@ -139,15 +146,16 @@
     get('craftNext').disabled = page === last;
   }
 
-  function updateMaterial(id, count) {
+  function updateMaterial(id, count, recalculate = true) {
     const value = Math.max(0, Math.min(8, Math.trunc(Number(count)) || 0));
     const input = get('craftMaterial' + id);
     input.value = value;
-    if (materials[id] !== value) clearResults();
+    const changed = materials[id] !== value;
     materials[id] = value;
     input.closest('.craft-material').classList.toggle('has-material', value > 0);
     const total = materials.reduce((sum, n) => sum + n, 0);
     get('craftMaterialTotal').textContent = '已选 ' + total + ' 个';
+    if (changed && recalculate) scheduleSearch();
   }
 
   function renderMaterials() {
@@ -174,11 +182,28 @@
   }
 
   function showRecipes() {
-    const items = results.slice(0, resultSize).map(({ item: id, bag, fixed }) => {
+    if (results === null) return;
+    const visible = target ? results.filter(({ item }) => item === target.id) : results;
+    const scope = currentSave ? '按已载入存档' : '按道具全部解锁';
+    const total = (materials.some(Boolean) ? '按所选材料' : '不限材料') + ' · ' + scope;
+    get('craftStatus').textContent = searchProgress
+      ? searchProgress + (target
+        ? (visible.length ? ' · 已找到配方，仍在比较' : ' · 正在查找该道具')
+        : ' · 已找到 ' + results.length + ' 种道具')
+      : target
+      ? (visible.length ? '显示 ' + target.name + ' 的 1 条本局推荐配方 · ' + total
+        : '本局在当前条件下没有找到「' + target.name + '」的配方。')
+      : '本局可合成 ' + results.length + ' 种道具，每种显示 1 条推荐配方 · ' + total;
+    const items = visible.slice(0, resultSize).map(({ item: id, bag, fixed }) => {
       const item = byId.get(id);
+      const name = item?.name || '道具 #' + id;
       const line = text('li', '', 'craft-recipe');
-      const label = text('div', '', 'craft-recipe-label');
-      label.append(icon('item', id), text('strong', item?.name || '道具 #' + id));
+      const label = text(target ? 'div' : 'button', '', target ? 'craft-recipe-label' : 'craft-recipe-label craft-recipe-target');
+      if (!target) {
+        label.type = 'button';
+        label.dataset.item = id;
+      }
+      label.append(icon('item', id), text('strong', name));
       if (fixed) label.append(text('small', '固定配方'));
       const recipe = text('div', '', 'craft-recipe-pickups');
       const counts = new Map();
@@ -194,109 +219,66 @@
       return line;
     });
     get('craftRecipes').replaceChildren(...items);
-    get('craftMoreResults').hidden = results.length <= resultSize;
+    get('craftMoreResults').hidden = visible.length <= resultSize;
   }
 
-  function searchWorker(factory) {
+  function searchWorker(factory, overview) {
     const api = factory();
-    self.onmessage = ({ data: request }) => {
-      const { seed, target, counts, options, version: key, achievements } = request;
-      const version = api.data.versions[key];
+    self.onmessage = ({ data }) => {
+      const { seed, counts, options, version, achievements } = data;
       try {
-        if (!counts.some(Boolean)) {
-          const search = api.findRecipes(version, seed, target, options, {
-            onProgress: (value) => self.postMessage({ progress: Math.round(100 * value / api.TOTAL_BAGS) }),
-          });
-          const fixed = search.fixed.map((bag) => ({ item: target, bag, fixed: true }));
-          const seeded = api.rankRecipes(search.packed, [], [], 100).recipes
-            .map(({ recipe }) => ({ item: target, bag: recipe, fixed: false }));
-          self.postMessage({ rows: [...fixed, ...seeded], total: fixed.length + search.total, byTarget: true });
-          return;
-        }
-
-        const bag = [];
-        const suffix = new Array(counts.length + 1).fill(0);
-        for (let i = counts.length - 1; i >= 0; i--) suffix[i] = suffix[i + 1] + counts[i];
-
-        // 限制每个道具的预览行数，仍计入所有能用所选材料合成的组合。
-        let visited = 0;
-        let total = 0;
-        const found = new Map();
-        function visit(id, left) {
-          if (!left) {
-            visited++;
-            if (visited % 20000 === 0) self.postMessage({ scanned: visited });
-            const { fixed, candidates } = api.craft(version, seed, bag, options);
-            const resultIndex = achievements
-              ? candidates.findIndex((item) => {
-                const requirement = version.items[item][0];
-                return requirement <= 0 || requirement >= achievements.length || achievements[requirement];
-              })
-              : 0;
-            const item = candidates[resultIndex] ?? candidates.at(-1);
-            if (target && target !== item) return;
-            total++;
-            const matches = found.get(item) || [];
-            const isFixed = fixed || (resultIndex === 0 && version.fixed[bag.join(',')] === item);
-            const cost = api.recipeCost(bag) - (isFixed ? 1024 : 0);
-            const limit = target ? 100 : 3;
-            if (matches.length < limit || cost < matches.at(-1).cost) {
-              matches.push({ item, bag: [...bag], fixed: isFixed, cost });
-              matches.sort((a, b) => a.cost - b.cost);
-              if (matches.length > limit) matches.pop();
-              found.set(item, matches);
-            }
-            return;
-          }
-          if (left > suffix[id]) return;
-          for (let count = 0; count <= Math.min(left, counts[id]); count++) {
-            for (let i = 0; i < count; i++) bag.push(id);
-            visit(id + 1, left - count);
-            bag.length -= count;
-          }
-        }
-        visit(1, 8);
-        const rows = [...found.entries()]
-          .sort(([a], [b]) => version.items[b][1] - version.items[a][1] || a - b)
-          .flatMap(([, matches]) => matches);
-        self.postMessage({ rows, total, items: found.size });
+        const result = overview(api, api.data.versions[version], seed, options, counts, achievements, (update) => {
+          self.postMessage({ ...update, partial: true, progress: counts ? null : Math.floor(100 * update.visited / api.TOTAL_BAGS) });
+        });
+        self.postMessage(result);
       } catch (error) {
         self.postMessage({ error: error.message });
       }
     };
   }
 
+  function scheduleSearch() {
+    clearTimeout(pendingSearch);
+    clearResults();
+    const seedText = get('craftSeed').value.trim();
+    get('craftStatus').textContent = seedText ? '种子填写完成后会自动生成一览。' : '输入 8 位种子后自动生成本局一览。';
+    if (engine.normalizeSeed(seedText).replace(' ', '').length === 8) {
+      pendingSearch = setTimeout(runSearch, 250);
+    }
+  }
+
   function runSearch(event) {
     event?.preventDefault();
+    clearTimeout(pendingSearch);
     clearResults();
     const status = get('craftStatus');
     const seedText = get('craftSeed');
     const seed = engine.parseSeed(seedText.value);
     if (seed === null) {
       status.textContent = '请输入暂停菜单中的有效 8 位种子。';
-      seedText.focus();
+      if (event) seedText.focus();
       return;
     }
-    seedText.value = engine.normalizeSeed(seedText.value);
-    const count = materials.reduce((sum, n) => sum + n, 0);
-    if (count < 8 && (!target || count > 0)) {
-      status.textContent = '按材料计算需要至少 8 个。只反查道具时，可清空材料后再搜索。';
+    if (event) seedText.value = engine.normalizeSeed(seedText.value);
+    const total = materials.reduce((sum, n) => sum + n, 0);
+    if (total > 0 && total < 8) {
+      status.textContent = '按材料筛选需至少 8 个。清空材料可查看本局一览。';
       return;
     }
-
-    const script = '(' + searchWorker.toString() + ')(' + createEngine.toString() + ');';
+    const script = '(' + searchWorker.toString() + ')(' + createEngine.toString()
+      + ', ' + window.findIsaacCraftingOverview.toString() + ');';
     const url = URL.createObjectURL(new Blob([script], { type: 'text/javascript' }));
     let worker;
     try {
       worker = new Worker(url);
-    } catch (error) {
+    } catch {
+      URL.revokeObjectURL(url);
       status.textContent = '当前浏览器无法启动本地配方计算。';
       return;
-    } finally {
-      URL.revokeObjectURL(url);
     }
+    workerUrl = url;
     currentWorker = worker;
-    status.textContent = '正在计算配方…';
+    status.textContent = '正在计算本局配方…';
     get('craftSubmit').disabled = true;
     get('craftCancel').hidden = false;
     worker.onerror = () => {
@@ -306,10 +288,12 @@
     };
     worker.onmessage = ({ data }) => {
       if (worker !== currentWorker) return;
-      if (data.progress != null || data.scanned != null) {
-        status.textContent = data.progress != null
-          ? '正在计算配方 · ' + data.progress + '%'
-          : '正在计算配方 · 已检查 ' + data.scanned.toLocaleString('zh-CN') + ' 个组合';
+      if (data.partial) {
+        searchProgress = data.progress == null
+          ? '正在计算本局配方 · 已检查 ' + data.visited.toLocaleString('zh-CN') + ' 个组合'
+          : '正在计算本局配方 · ' + data.progress + '%';
+        results = data.recipes;
+        showRecipes();
         return;
       }
       stopSearch();
@@ -317,57 +301,54 @@
         status.textContent = '配方计算失败。' + data.error;
         return;
       }
-      results = data.rows;
-      resultSize = pageSize;
-      const limit = results.length < data.total ? '，显示其中 ' + results.length + ' 个较容易的配方' : '';
-      status.textContent = !data.total ? '没有符合条件的配方。'
-        : '找到 ' + data.total.toLocaleString('zh-CN') + ' 个配方'
-          + (data.items > 1 ? '，可合成 ' + data.items + ' 种道具' : '') + limit
-          + (data.byTarget ? '。未填写材料的反查按全解锁计算。' : '。');
+      searchProgress = '';
+      results = data.recipes;
       showRecipes();
-      get('craftResultTitle').scrollIntoView({ block: 'nearest' });
     };
     worker.postMessage({
       seed,
-      target: target?.id ?? null,
-      counts: materials,
+      counts: total ? materials : null,
       version: get('craftVersion').value,
       options: { greed: get('craftGreed').checked },
       achievements: currentSave?.achievements ?? null,
     });
   }
 
+  function selectTarget(item) {
+    target = item;
+    resultSize = pageSize;
+    showTarget();
+    renderCatalog();
+    showRecipes();
+    if (item) get('craftClearTarget').focus();
+  }
+
   get('craftSearch').addEventListener('input', () => { page = 0; renderCatalog(); });
   get('craftPrevious').addEventListener('click', () => { page--; renderCatalog(); });
   get('craftNext').addEventListener('click', () => { page++; renderCatalog(); });
-  get('craftItems').addEventListener('click', (event) => {
-    const button = event.target.closest('[data-item]');
-    if (!button) return;
-    target = byId.get(Number(button.dataset.item));
-    clearResults();
-    showTarget();
-    renderCatalog();
-    get('craftItems').querySelector('[aria-pressed="true"]')?.focus();
-  });
+  for (const area of ['craftItems', 'craftRecipes']) {
+    get(area).addEventListener('click', (event) => {
+      const button = event.target.closest('[data-item]');
+      if (button) selectTarget(byId.get(Number(button.dataset.item)));
+    });
+  }
   get('craftClearTarget').addEventListener('click', () => {
-    target = null;
-    clearResults();
-    showTarget();
-    renderCatalog();
-    get('craftSearch').focus();
+    selectTarget(null);
+    get('craftResultTitle').focus();
   });
   get('craftClearMaterials').addEventListener('click', () => {
-    for (let id = 1; id < slots.length; id++) updateMaterial(id, 0);
+    for (let id = 1; id < slots.length; id++) updateMaterial(id, 0, false);
+    scheduleSearch();
   });
   get('craftVersion').addEventListener('change', () => {
     if (target && !engine.data.versions[get('craftVersion').value].items[target.id]) target = null;
     page = 0;
-    clearResults();
     showTarget();
     renderCatalog();
+    scheduleSearch();
   });
-  get('craftSeed').addEventListener('input', clearResults);
-  get('craftGreed').addEventListener('change', clearResults);
+  get('craftSeed').addEventListener('input', scheduleSearch);
+  get('craftGreed').addEventListener('change', scheduleSearch);
   get('craftForm').addEventListener('submit', runSearch);
   get('craftSearch').addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && !event.isComposing) {
@@ -376,26 +357,30 @@
     }
   });
   get('craftCancel').addEventListener('click', () => {
-    stopSearch();
+    clearTimeout(pendingSearch);
+    clearResults();
     get('craftStatus').textContent = '已取消计算。';
     get('craftSubmit').focus();
   });
   get('craftMoreResults').addEventListener('click', () => {
+    const firstNew = resultSize;
     resultSize += pageSize;
     showRecipes();
+    get('craftRecipes').children[firstNew]?.querySelector('button')?.focus();
   });
 
   window.IsaacCraftingView = {
     setSave(save) {
       if (currentSave === save) return;
       currentSave = save;
-      clearResults();
-      get('craftSaveStatus').textContent = save ? '按材料计算使用当前已载入存档的解锁状态。' : '';
+      get('craftSaveStatus').textContent = save ? '计算使用当前已载入存档的解锁状态。' : '';
+      scheduleSearch();
     },
   };
   if (section) {
     renderMaterials();
     showTarget();
     renderCatalog();
+    scheduleSearch();
   }
 })();

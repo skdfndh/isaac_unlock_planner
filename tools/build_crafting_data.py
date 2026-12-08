@@ -45,7 +45,11 @@ def main():
         code = re.sub(r"(?m)[ \t]*//.*$", "", code)
         parts.append(re.sub(r"(?m)^export ", "", code).strip())
     encoded = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return_api = "return { data, PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, findRecipes, rankRecipes, recipeCost };"
+    return_api = (
+        "return { data, PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, "
+        "PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY, SCORE_KEY_PLAIN, "
+        "SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk };"
+    )
     body = "\n\n".join([f"const data = {encoded};", *parts, return_api])
     engine = (
         f"// 合成算法与数据取自 akerson/tboi {revision}，详见 THIRD_PARTY.md。\n"

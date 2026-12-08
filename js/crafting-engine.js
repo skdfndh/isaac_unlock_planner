@@ -484,5 +484,5 @@ window.createIsaacCraftingEngine = function () {
     return { recipes, eligible, closest, bestAdd };
   }
 
-  return { data, PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, findRecipes, rankRecipes, recipeCost };
+  return { data, PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY, SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk };
 };
