@@ -282,7 +282,7 @@
   }
 
   function renderMaterials() {
-    for (let id = 1; id < slots.length; id++) {
+    for (const id of engine.SOLO_PICKUPS) {
       const cell = text('div', '', 'craft-material');
       const button = text('button', '', 'craft-add-material');
       button.type = 'button';
@@ -497,7 +497,7 @@
     window.scrollTo({ top: window.scrollY + get('craftResults').getBoundingClientRect().top - offset });
   });
   get('craftClearMaterials').addEventListener('click', () => {
-    for (let id = 1; id < slots.length; id++) updateMaterial(id, 0);
+    for (const id of engine.SOLO_PICKUPS) updateMaterial(id, 0);
     if (appliedMaterials) {
       appliedMaterials = null;
       get('craftMaterialStatus').textContent = '';

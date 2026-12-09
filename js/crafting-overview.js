@@ -1,15 +1,12 @@
 window.findIsaacCraftingOverview = function (api, version, seed, options, available, achievements, onProgress, stock) {
   const {
-    PICKUPS, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY,
+    PICKUPS, SOLO_PICKUPS, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY,
     SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk,
   } = api;
   const bagSize = 8;
   const fixedFlag = 1 << 15;
-  const limits = Array.from({ length: PICKUP_COUNT }, (_, id) => {
-    // 保留原游戏的材料编号，单人一览跳过里蓝人产生的便便掉落物。
-    if (!PICKUPS[id] || id === 29) return 0;
-    return available ? available[id] || 0 : bagSize;
-  });
+  const limits = new Uint8Array(PICKUP_COUNT);
+  for (const id of SOLO_PICKUPS) limits[id] = available ? available[id] || 0 : bagSize;
   const difficulty = RARITY.map((rarity) => rarity * 2);
   difficulty[2] = 2;
   for (const id of [12, 15, 21, 22]) difficulty[id] = 1;

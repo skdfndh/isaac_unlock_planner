@@ -39,6 +39,9 @@ window.createIsaacCraftingEngine = function () {
     { name: 'Poop', value: 0 },
   ];
 
+  // 保留游戏材料编号，单人配方排除巨型炸弹、金硬币和大便。
+  const excludedSoloPickups = new Set([17, 26, 29]);
+  const SOLO_PICKUPS = PICKUPS.flatMap((pickup, id) => pickup && !excludedSoloPickups.has(id) ? [id] : []);
   const PICKUP_COUNT = 31;
   const COLLECTIBLE_COUNT = 733;
 
@@ -484,5 +487,5 @@ window.createIsaacCraftingEngine = function () {
     return { recipes, eligible, closest, bestAdd };
   }
 
-  return { data, PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY, SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk };
+  return { data, PICKUPS, SOLO_PICKUPS, TOTAL_BAGS, normalizeSeed, parseSeed, craft, PICKUP_COUNT, RARITY, SPECIAL_SLOT, BLOCKS_PLANETARIUM, SCORE_KEY, SCORE_KEY_PLAIN, SCORE_KEYS, rngNext, itemWeights, drawPoint, drawItem, rollFilterOk };
 };

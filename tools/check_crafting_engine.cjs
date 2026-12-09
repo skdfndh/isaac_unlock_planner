@@ -18,13 +18,14 @@ assert.equal(engine.craft(engine.data.versions.repplus, seed, bag).candidates[0]
 assert.equal(engine.data.names[182][0], 'Sacred Heart');
 assert.equal(context.window.ISAAC_CRAFTING_NAMES[182], '圣心');
 assert.ok(engine.data.sprites[182]);
+assert.ok([17, 26, 29].every((id) => !engine.SOLO_PICKUPS.includes(id)));
 console.log('合成引擎验证通过（种子、两个版本的固定配方及中文图标映射）。');
 
 const overview = context.window.findIsaacCraftingOverview;
 const recipeSeed = engine.parseSeed('6JYQ KSQJ');
 const version = engine.data.versions.repplus;
 const limits = Array(engine.PICKUP_COUNT).fill(0);
-for (const id of [1, 8, 15, 29, engine.PICKUP_COUNT - 1]) limits[id] = 8;
+for (const id of [1, 8, 15, 17, 26, 29, engine.PICKUP_COUNT - 1]) limits[id] = 8;
 const locked = Array(650).fill(false);
 for (const achievements of [null, locked]) {
   const expected = new Map();
@@ -78,7 +79,7 @@ for (const achievements of [null, locked]) {
   const fixedInThisSave = output(Array(8).fill(15)) === 106;
   assert.equal(recipes.some((recipe) => recipe.item === 106 && recipe.fixed), fixedInThisSave);
 }
-console.log('本局配方验证通过（常见材料优先、排除大便、分页无遗漏及解锁筛选）。');
+console.log('本局配方验证通过（常见材料优先、排除巨型炸弹、金硬币和大便、分页无遗漏及解锁筛选）。');
 
 const steamSeed = engine.parseSeed('FL0Z MSFM');
 const steamLimits = Array(engine.PICKUP_COUNT).fill(0);
