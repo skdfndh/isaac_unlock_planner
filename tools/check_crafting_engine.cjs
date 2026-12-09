@@ -18,14 +18,14 @@ assert.equal(engine.craft(engine.data.versions.repplus, seed, bag).candidates[0]
 assert.equal(engine.data.names[182][0], 'Sacred Heart');
 assert.equal(context.window.ISAAC_CRAFTING_NAMES[182], '圣心');
 assert.ok(engine.data.sprites[182]);
-assert.ok([17, 26, 27, 28, 29].every((id) => !engine.SOLO_PICKUPS.includes(id)));
+assert.ok([14, 17, 26, 27, 28, 29].every((id) => !engine.SOLO_PICKUPS.includes(id)));
 console.log('合成引擎验证通过（种子、两个版本的固定配方及中文图标映射）。');
 
 const overview = context.window.findIsaacCraftingOverview;
 const recipeSeed = engine.parseSeed('6JYQ KSQJ');
 const version = engine.data.versions.repplus;
 const limits = Array(engine.PICKUP_COUNT).fill(0);
-for (const id of [1, 8, 15, 17, 26, 27, 28, 29, engine.PICKUP_COUNT - 1]) limits[id] = 8;
+for (const id of [1, 8, 14, 15, 17, 26, 27, 28, 29, engine.PICKUP_COUNT - 1]) limits[id] = 8;
 const locked = Array(650).fill(false);
 for (const achievements of [null, locked]) {
   const expected = new Map();
@@ -110,3 +110,22 @@ assert.equal(shortage(steamSorted[steamAlmost].bag), 1);
 assert.ok(steamHave < steamAlmost);
 assert.equal(shortage(sorted.recipes.find(({ item }) => item === 64).bag), 0);
 console.log('手头材料排序验证通过（能合成、缺一种材料、缺更多材料和置顶配方）。');
+
+for (const id of [5, 6, 13, 16, 24, 25]) {
+  const allowed = Array(engine.PICKUP_COUNT).fill(0);
+  allowed[11] = 8;
+  allowed[id] = 1;
+  const getRows = (inventory) =>
+    overview(engine, version, recipeSeed, {}, allowed, null, null, inventory).getPage(null, 0, 2).rows;
+  const inventory = Array(engine.PICKUP_COUNT).fill(0);
+  inventory[11] = 7;
+  for (const materials of [null, inventory]) {
+    const rows = getRows(materials);
+    assert.equal(rows.length, 2);
+    assert.ok(rows[0].bag.every((pickup) => pickup === 11));
+    assert.ok(rows[1].bag.includes(id));
+  }
+  inventory[id] = 1;
+  assert.ok(getRows(inventory)[0].bag.includes(id));
+}
+console.log('六种稀有材料排序验证通过（默认靠后、缺料数量相同靠后、手头已有时仍优先）。');

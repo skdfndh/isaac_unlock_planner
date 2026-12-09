@@ -40,7 +40,7 @@ window.createIsaacCraftingEngine = function () {
   ];
 
   // 排除不适合单人配方的材料时，保留游戏原有编号。
-  const excludedSoloPickups = new Set([17, 26, 27, 28, 29]);
+  const excludedSoloPickups = new Set([14, 17, 26, 27, 28, 29]);
   const SOLO_PICKUPS = PICKUPS.flatMap((pickup, id) => pickup && !excludedSoloPickups.has(id) ? [id] : []);
   const PICKUP_COUNT = 31;
   const COLLECTIBLE_COUNT = 733;

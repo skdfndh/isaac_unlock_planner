@@ -10,7 +10,9 @@ window.findIsaacCraftingOverview = function (api, version, seed, options, availa
   const difficulty = RARITY.map((rarity) => rarity * 2);
   difficulty[2] = 2;
   for (const id of [12, 15, 21, 22]) difficulty[id] = 1;
-  const maxDifficulty = Math.max(...difficulty);
+  // 同样缺料时，含指定稀有材料的配方排到其他配方之后。
+  const maxDifficulty = bagSize * Math.max(...difficulty) + 1;
+  for (const id of [5, 6, 13, 16, 24, 25]) difficulty[id] = maxDifficulty;
   // 少缺一个材料的优先级高于任何一个整袋的稀有度差值。
   const shortageWeight = stock ? bagSize * maxDifficulty + 1 : 0;
   const maxRank = bagSize * (shortageWeight + maxDifficulty);
