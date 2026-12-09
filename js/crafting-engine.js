@@ -39,8 +39,8 @@ window.createIsaacCraftingEngine = function () {
     { name: 'Poop', value: 0 },
   ];
 
-  // 保留游戏材料编号，单人配方排除巨型炸弹、金硬币和大便。
-  const excludedSoloPickups = new Set([17, 26, 29]);
+  // 排除不适合单人配方的材料时，保留游戏原有编号。
+  const excludedSoloPickups = new Set([17, 26, 27, 28, 29]);
   const SOLO_PICKUPS = PICKUPS.flatMap((pickup, id) => pickup && !excludedSoloPickups.has(id) ? [id] : []);
   const PICKUP_COUNT = 31;
   const COLLECTIBLE_COUNT = 733;
