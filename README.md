@@ -2,7 +2,9 @@
 
 一个纯前端的《以撒的结合》开荒解锁规划器。浏览器直接读取 `persistentgamedata*.dat` 的成就块，根据角色、Boss、挑战和其他成就展示解锁奖励，并用推荐优先级帮助新档决定先刷什么。
 
-[点击这里尝试](https://skdfndh.github.io/isaac_unlock_planner/)
+[在线使用](https://skdfndh.github.io/isaac_unlock_planner/) · [离线单文件版](isaac-unlock-planner-offline.html) · [数据与素材说明](THIRD_PARTY.md)
+
+本仓库从 [Momo-Tori 的原项目](https://github.com/Momo-Tori/isaac_unlock_planner) 分支维护。可以在[与上游的对比](https://github.com/Momo-Tori/isaac_unlock_planner/compare/main...skdfndh:main)中查看本分支的调整，包括合成材料优先级的变化。
 
 ## 主要功能
 
